@@ -100,7 +100,8 @@ public:
 	void render(u8 *fb, int pitch);                              // 720x400 indicizzato
 	void keyEvent(u8 xtScancode, bool down);                     // set 1 XT, 0xE0 escluso
 	int  audioRead(s16 *out, int n);                             // campioni mono
-	static void palette(int monitor, u32 rgb[32]);               // RGB 0xRRGGBB
+	void palette(u32 rgb[32]) const;                             // RGB 0xRRGGBB (indici 0-31)
+	u32  paletteSerial;                                          // cambia quando cambia la palette
 
 	// CpuBus
 	u8   in8(u16 port) override;
@@ -174,6 +175,12 @@ private:
 	Crtc  crtc;
 	u8    cgaMode, cgaColor;
 	u8    hercMode, hercConfig;
+	// Yamaha V6355D (chip video del PC1): banco registri su 3DDh/3DEh
+	u8    v6Addr;
+	u8    v6Reg[128];
+	u32   dacRgb[16];           // palette a 16 voci (512 colori RGB333)
+	void  v6Write(u8 v);
+	void  dacReset();
 	u8    videoStatus();
 	void  renderCga(u8 *fb, int pitch);
 	void  renderHerc(u8 *fb, int pitch);

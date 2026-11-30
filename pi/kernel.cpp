@@ -149,6 +149,7 @@ CKernel::CKernel (void)
 	m_pScreen (0),
 	m_nScreenSum (0),
 	m_nPaletteMonitor (-1),
+	m_nPaletteSerial (0),
 	m_pXMap (0),
 	m_LastLEDs (0xFF)
 {
@@ -206,12 +207,13 @@ void CKernel::SetupVideo (void)
 void CKernel::UpdatePalette (void)
 {
 	u32 rgb[32];
-	Machine::palette (m_pMachine->cfg.monitor, rgb);
+	m_pMachine->palette (rgb);
 	for (int i = 0; i < 32; i++) {
 		u32 c = rgb[i];
 		m_Palette[i] = (u16) ((((c >> 19) & 0x1F) << 11) | (((c >> 10) & 0x3F) << 5) | ((c >> 3) & 0x1F));
 	}
 	m_nPaletteMonitor = m_pMachine->cfg.monitor;
+	m_nPaletteSerial = m_pMachine->paletteSerial;
 }
 
 void CKernel::Present (void)
@@ -219,7 +221,7 @@ void CKernel::Present (void)
 	m_pMachine->render (m_pScreen, SCREEN_W);
 	m_pEmu->draw (m_pScreen, SCREEN_W);
 
-	bool palChanged = m_nPaletteMonitor != m_pMachine->cfg.monitor;
+	bool palChanged = m_nPaletteMonitor != m_pMachine->cfg.monitor || m_nPaletteSerial != m_pMachine->paletteSerial;
 	if (palChanged) UpdatePalette ();
 
 	// salta la copia se l'immagine non e' cambiata

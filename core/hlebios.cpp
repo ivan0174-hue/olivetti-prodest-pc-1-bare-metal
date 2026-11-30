@@ -549,6 +549,7 @@ void Machine::vSetMode(u8 mode)
 		if (clear) for (u32 i = 0; i < 0x8000; i += 2) { mem[0xB0000 + i] = ' '; mem[0xB0001 + i] = 0x07; }
 	} else {
 		out8(0x3D8, msv);
+		dacReset();
 		out8(0x3D9, mode == 6 ? 0x3F : 0x30);
 		if (clear) {
 			if (mode <= 3) for (u32 i = 0; i < 0x4000; i += 2) { mem[0xB8000 + i] = ' '; mem[0xB8001 + i] = 0x07; }

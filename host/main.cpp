@@ -131,7 +131,7 @@ int main(int argc, char **argv)
 	}
 	if (ppm) {
 		u32 pal[32];
-		Machine::palette(emu->cfg.monitor, pal);
+		m->palette(pal);
 		FILE *f = fopen(ppm, "wb");
 		fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H);
 		for (int y = 0; y < SCREEN_H; y++)

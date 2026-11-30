@@ -83,6 +83,7 @@ private:
 	u8			*m_pScreen;		// 720x400 indicizzato
 	u32			m_nScreenSum;
 	int			m_nPaletteMonitor;
+	u32			m_nPaletteSerial;
 	u16			m_Palette[32];
 	unsigned		m_nOutX, m_nOutY, m_nOutW, m_nOutH;
 	u16			*m_pXMap;

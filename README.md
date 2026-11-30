@@ -26,8 +26,11 @@ Verifiche fatte:
 1. Formatta una scheda micro SD in **FAT32**.
 2. Copia **tutto il contenuto** della cartella `sdcard/` nella radice della scheda.
 3. Collega una tastiera USB e un monitor HDMI e accendi il Raspberry Pi.
-4. Parte FreeDOS dal floppy `FREEDOS.IMG`. Prova `DEMOCGA` (grafica CGA e beep) e
-   `NASTRO W` / `NASTRO R` (test della cassetta).
+4. Parte FreeDOS dal floppy `FREEDOS.IMG`. Programmi dimostrativi sul floppy:
+   - `PC1GFX`: modo nascosto **160×200 a 16 colori** del PC1, con palette personalizzata;
+   - `CGA16`: modo CGA **160×100 a 16 colori**;
+   - `DEMOCGA`: grafica CGA 320×200 e beep;
+   - `NASTRO W` / `NASTRO R`: test della cassetta (scrittura e rilettura).
 
 Raspberry Pi supportati:
 
@@ -88,6 +91,16 @@ menu e quando si espelle il disco).
 - **Video**: CGA (testo 40/80 colonne, 320×200×4, 640×200×2, palette, bordo, lampeggio,
   registro di stato per i programmi che evitano lo "snow") e Hercules (testo 80×25 a 9×14 e
   grafica 720×348 a due pagine).
+- **Yamaha V6355D**, il chip video del PC1:
+  - **modo nascosto 160×200 a 16 colori**: bit 6 della porta 3D8h (valore 4Ah), 2 pixel per
+    byte (nibble alto = pixel a sinistra), righe interlacciate come la CGA;
+  - **palette di 16 colori scelti tra 512** (RGB a 3 bit per componente) tramite le porte
+    3DDh/3DEh (registri 40h–5Fh). Vale per tutti i modi CGA, come sull'uscita RGB/SCART del
+    PC1, e torna ai colori CGA standard a ogni cambio di modo;
+  - porte brevi D8h/D9h/DDh/DEh (alias usati da CRT.COM e PERITEL.COM) e i 16 KB di memoria
+    video visibili anche da B000h, come sul PC1 vero.
+- **Modo CGA 160×100 a 16 colori** (modo testo modificato con il carattere DEh, usato da
+  alcuni giochi).
 - **Floppy**: due unità, scrittura su SD.
 - **Cassetta**: formato IBM PC (FSK 1 ms / 0,5 ms, blocchi da 256 byte con CRC). Con il BIOS
   integrato funzionano INT 15h AH=00-03 (lettura e scrittura). Con una ROM esterna il segnale
@@ -112,11 +125,15 @@ vanno lettura e scrittura su floppy.
 
 ## Limiti noti (da sapere)
 
-- **ROM originale del PC1**: non è inclusa (è protetta da copyright) e non l'ho potuta provare.
-  Questo emulatore riproduce un XT standard. Non sono emulate le particolarità del PC1: i modi
-  extra del chip video Yamaha V6355 (160×200 a 16 colori, registri palette) e le periferiche
-  interne del V40 rilocabili. La ROM originale potrebbe quindi fermarsi durante il POST.
-  Il BIOS integrato invece funziona.
+- **ROM originale del PC1**: non è inclusa (è protetta da copyright) e non è stata provata.
+  Le periferiche interne del V40 rilocabili non sono emulate, quindi la ROM originale potrebbe
+  fermarsi durante il POST. Il BIOS integrato invece funziona.
+- Del V6355D mancano lo sprite del puntatore del mouse, il modo 640×200 a 16 colori (non
+  confermato sul PC1 vero) e le altre funzioni dei registri 60h–6Fh (righe 192/204,
+  posizione orizzontale).
+- Il modo 160×100 è emulato come su una CGA IBM. Secondo la documentazione di John Elliott,
+  sul PC1 vero il V6355D ignora i registri CRTC 0–9, quindi su quella macchina il modo
+  potrebbe non funzionare.
 - **Cassetta**: il PC1 vero **non ha la porta cassetta**. È stata aggiunta in stile IBM 5150,
   come richiesto.
 - I modi EGA/VGA non ci sono (come sul PC1). Mancano porte seriali e parallela, disco fisso e
@@ -169,7 +186,7 @@ core/        emulatore portabile (C++ freestanding, nessuna libreria)
 pi/          kernel bare metal per Circle (video, tastiera USB, audio, SD)
 host/        harness di prova per Linux e test della CPU
 sdcard/      contenuto pronto da copiare sulla scheda SD
-tests/       programmi DOS di prova (nasm)
+tests/       programmi DOS di prova e dimostrativi (nasm)
 ```
 
 ## Licenze
@@ -177,6 +194,10 @@ tests/       programmi DOS di prova (nasm)
 - Questo progetto: **GPLv3** (come Circle).
 - Circle © R. Stange, GPLv3.
 - Font 8×8 e 8×14 da DOSBox Staging (GPL-2.0-or-later).
+- Documentazione del V6355D: Simone Riminucci (scoperta del modo 160×200×16), Retro Erik
+  ([Olivetti-PC1-Hidden-graphics-mode](https://github.com/RetroErik/Olivetti-PC1-Hidden-graphics-mode),
+  verificato sul PC1 vero) e John Elliott ([seasip.info](https://www.seasip.info/VintagePC/v6355d.html)).
+  Il codice dell'emulatore e i programmi `PC1GFX`/`CGA16` sono scritti da zero.
 - GLaBIOS © 640KB, GPLv3. Compilato con JWasm dai sorgenti ufficiali, con due sole correzioni
   di sintassi per l'assemblatore.
 - FreeDOS (immagine floppy di esempio): GPL, sorgenti su freedos.org.

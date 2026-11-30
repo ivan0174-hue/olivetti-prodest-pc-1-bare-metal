@@ -112,6 +112,8 @@ Machine::Machine()
 	frameCount = 0;
 	romLoaded = false;
 	sampleAcc = sampleTicks = sampleFrac = 0;
+	paletteSerial = 0;
+	cgaMode = cgaColor = 0;
 }
 
 void Machine::applyCpuModel(int model)
@@ -137,7 +139,7 @@ void Machine::powerOn(const Config &c, const u8 *rom, u32 romSize)
 	memset(wmap, 0, sizeof wmap);
 	for (u32 p = 0; p < (u32)cfg.ramKB / 4; p++) wmap[p] = 1;
 	if (cfg.video == VID_HERCULES) { memset(mem + 0xB0000, 0, 0x10000); for (int p = 0xB0; p < 0xC0; p++) wmap[p] = 1; }
-	else { memset(mem + 0xB8000, 0, 0x8000); for (int p = 0xB8; p < 0xC0; p++) wmap[p] = 1; }
+	else { memset(mem + 0xB0000, 0, 0x10000); for (int p = 0xB0; p < 0xC0; p++) wmap[p] = 2; }
 
 	romLoaded = false;
 	if (!cfg.builtinBios && rom && romSize >= 2048 && romSize <= 0x40000) {
@@ -164,6 +166,9 @@ void Machine::powerOn(const Config &c, const u8 *rom, u32 romSize)
 	ppiB = 0x08; kbdData = 0; kbdFull = false; kbdHead = kbdTail = 0; kbdTimer = 0; kbdClockLowTicks = 0;
 	crtc.idx = 0; memset(crtc.reg, 0, sizeof crtc.reg);
 	cgaMode = 0; cgaColor = 0; hercMode = 0; hercConfig = 0;
+	v6Addr = 0; memset(v6Reg, 0, sizeof v6Reg);
+	v6Reg[0x65] = 0x09; v6Reg[0x67] = 0x18; v6Reg[0x68] = 0x0F;   // valori del BIOS PC1
+	dacReset();
 	frameCycle = 0; pitAcc = 0;
 	tape.motor = false;
 
@@ -298,10 +303,13 @@ void Machine::out8(u16 port, u8 v)
 	case 0x87: dma.page[0] = v & 0x0F; return;
 	}
 	if (port >= 0x3F0 && port <= 0x3F7) { fdcWrite(port, v); return; }
+	if (cfg.video == VID_CGA && port >= 0xD8 && port <= 0xDF) port += 0x300;   // alias brevi del PC1
 	if (cfg.video == VID_CGA && port >= 0x3D0 && port <= 0x3DF) {
 		if (port <= 0x3D7) { if (port & 1) { if (crtc.idx < 18) crtc.reg[crtc.idx] = v; } else crtc.idx = v & 0x1F; }
 		else if (port == 0x3D8) cgaMode = v;
 		else if (port == 0x3D9) cgaColor = v;
+		else if (port == 0x3DD) v6Addr = v & 0x7F;
+		else if (port == 0x3DE) v6Write(v);
 		return;
 	}
 	if (cfg.video == VID_HERCULES && port >= 0x3B0 && port <= 0x3BF) {

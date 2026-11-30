@@ -13,10 +13,33 @@ static const u32 uiRgb[16] = {
 	0x16295A, 0xFFFFFF, 0x3D4B6B, 0x000000, 0x000000, 0x000000, 0x000000, 0x000000,
 };
 
-void Machine::palette(int monitor, u32 rgb[32])
+void Machine::dacReset()
 {
+	for (int i = 0; i < 16; i++) dacRgb[i] = cgaRgb[i];
+	paletteSerial++;
+}
+
+// registri 40h-5Fh: palette, 2 byte per colore: R (bit 0-2), poi G (bit 4-6) | B (bit 0-2)
+void Machine::v6Write(u8 v)
+{
+	u8 r = v6Addr;
+	v6Reg[r] = v;
+	if (r >= 0x40 && r < 0x60) {
+		int e = (r - 0x40) >> 1;
+		u8 rr = v6Reg[0x40 + e * 2] & 7;
+		u8 gb = v6Reg[0x41 + e * 2];
+		u8 g = (gb >> 4) & 7, b = gb & 7;
+		dacRgb[e] = ((rr * 255 / 7) << 16) | ((g * 255 / 7) << 8) | (b * 255 / 7);
+		paletteSerial++;
+	}
+	v6Addr = (v6Addr + 1) & 0x7F;
+}
+
+void Machine::palette(u32 rgb[32]) const
+{
+	int monitor = cfg.monitor;
 	for (int i = 0; i < 16; i++) {
-		u32 c = cgaRgb[i];
+		u32 c = cfg.video == VID_CGA ? dacRgb[i] : cgaRgb[i];
 		if (monitor != MON_COLOR) {
 			int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
 			int l = (r * 30 + g * 59 + b * 11) / 100;
@@ -68,6 +91,24 @@ void Machine::renderCga(u8 *fb, int pitch)
 	const int X0 = 40;
 	u32 start = ((crtc.reg[12] << 8) | crtc.reg[13]) * 2;
 
+	if (graphics && (cgaMode & 0x40) && !hires) {
+		// modo nascosto del V6355D: 160x200 a 16 colori, 2 pixel per byte (nibble alto = sinistra)
+		for (int y = 0; y < 200; y++) {
+			u32 lo = (start + (y & 1) * 0x2000 + (y >> 1) * 80);
+			u8 *d0 = fb + (y * 2) * pitch + X0;
+			u8 *d1 = d0 + pitch;
+			for (int x = 0; x < 80; x++) {
+				u8 b = vram[(lo + x) & 0x3FFF];
+				u8 c = b >> 4;
+				d0[0] = d0[1] = d0[2] = d0[3] = c; d1[0] = d1[1] = d1[2] = d1[3] = c;
+				c = b & 0x0F;
+				d0[4] = d0[5] = d0[6] = d0[7] = c; d1[4] = d1[5] = d1[6] = d1[7] = c;
+				d0 += 8; d1 += 8;
+			}
+		}
+		return;
+	}
+
 	if (graphics) {
 		u8 pal[4];
 		if (hires) { pal[0] = 0; pal[1] = cgaColor & 0x0F; }
@@ -99,7 +140,7 @@ void Machine::renderCga(u8 *fb, int pitch)
 	}
 
 	int cols = (cgaMode & 0x01) ? 80 : 40;
-	int rows = crtc.reg[6]; if (rows == 0 || rows > 50) rows = 25;
+	int rows = crtc.reg[6]; if (rows == 0 || rows > 100) rows = 25;   // fino a 100 righe (modo 160x100 a 16 colori)
 	int ch = (crtc.reg[9] & 0x1F) + 1; if (ch > 16) ch = 8;
 	int cw = cols == 80 ? 8 : 16;
 	bool blinkEn = cgaMode & 0x20;

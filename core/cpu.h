@@ -40,7 +40,7 @@ public:
 	int     type;                // CpuType
 	CpuBus *bus;
 	u8     *mem;                 // 1 MB lineare
-	const u8 *wmap;              // pagine da 4K scrivibili (1) o ROM/non mappate (0)
+	const u8 *wmap;              // pagine da 4K: 0 ROM/non mappate, 1 RAM, 2 VRAM CGA replicata
 	bool    halted;
 	volatile bool irqLine;       // il PIC ha una richiesta pendente
 	bool    hleTraps;            // abilita trap F1 nn in ROM (BIOS integrato)
@@ -48,7 +48,16 @@ public:
 
 	// accesso memoria pubblico (usato dal BIOS integrato)
 	PRODEST_INLINE u8 rd8(u32 a) { return mem[a & 0xFFFFF]; }
-	PRODEST_INLINE void wr8(u32 a, u8 v) { a &= 0xFFFFF; if (wmap[a >> 12]) mem[a] = v; }
+	PRODEST_INLINE void wr8(u32 a, u8 v)
+	{
+		a &= 0xFFFFF;
+		u8 w = wmap[a >> 12];
+		if (w == 1) mem[a] = v;
+		else if (w == 2) {      // 16 KB di VRAM del PC1 visibili 4 volte in B0000-BFFFF
+			u32 o = a & 0x3FFF;
+			mem[0xB0000 + o] = v; mem[0xB4000 + o] = v; mem[0xB8000 + o] = v; mem[0xBC000 + o] = v;
+		}
+	}
 	PRODEST_INLINE u8 rdS8(u16 seg, u16 off) { return rd8(((u32)seg << 4) + off); }
 	PRODEST_INLINE u16 rdS16(u16 seg, u16 off) { return rdS8(seg, off) | (rdS8(seg, (u16)(off + 1)) << 8); }
 	PRODEST_INLINE void wrS8(u16 seg, u16 off, u8 v) { wr8(((u32)seg << 4) + off, v); }
